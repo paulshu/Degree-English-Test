@@ -58,10 +58,10 @@ async function postJSON(url, body) {
 
 // ---------- 进度（本地 + 后端持久化） ----------
 const Progress = {
-  data: { vocab: {}, wrong: [], history: [], examDate: EXAM_DATE },
+  data: { vocab: {}, wrong: [], history: [], daily: {}, examDate: EXAM_DATE },
   async load() {
     const d = await getJSON('/api/progress').catch(() => ({}));
-    this.data = Object.assign({ vocab: {}, wrong: [], history: [], examDate: EXAM_DATE }, d);
+    this.data = Object.assign({ vocab: {}, wrong: [], history: [], daily: {}, examDate: EXAM_DATE }, d);
     return this.data;
   },
   _t: null,
@@ -115,3 +115,25 @@ function daysLeft() {
   return Math.max(0, Math.ceil(d));
 }
 function fmtTime(s) { const m = (s / 60) | 0; return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
+
+// ---------- 每日打卡 ----------
+const DAILY_GOAL_SEC = 30 * 60; // 每日目标 30 分钟
+function todayKey(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function getToday() {
+  const k = todayKey();
+  return Progress.data.daily[k] || (Progress.data.daily[k] = { seconds: 0, tasks: {}, done: false });
+}
+function addStudySeconds(n) { getToday().seconds += n; Progress.save(); }
+function markTask(id, ok = true) {
+  const t = getToday(); t.tasks[id] = ok; Progress.save();
+}
+// 连续打卡天数（以今天或昨天为结尾向前数 done 的天数）
+function computeStreak() {
+  const daily = Progress.data.daily; let streak = 0;
+  let d = new Date();
+  if (!(daily[todayKey(d)] && daily[todayKey(d)].done)) d.setDate(d.getDate() - 1); // 今天没完成就从昨天起算
+  while (daily[todayKey(d)] && daily[todayKey(d)].done) { streak++; d.setDate(d.getDate() - 1); }
+  return streak;
+}

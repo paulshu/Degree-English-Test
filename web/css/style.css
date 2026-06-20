@@ -123,3 +123,8 @@ table.brk td:last-child{text-align:right; font-weight:700}
 @keyframes sp{to{transform:rotate(360deg)}}
 .timer{font-variant-numeric:tabular-nums; font-weight:700}
 .timer.low{color:var(--bad)}
+.streak{background:#fff4e6; color:var(--warn); font-weight:700; padding:6px 14px; border-radius:20px; font-size:15px}
+.streak b{font-size:18px}
+.daily-task{padding:14px 16px}
+.daily-task.done{background:var(--good-soft); border-color:var(--good)}
+.daily-task .grid{gap:0}

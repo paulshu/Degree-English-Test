@@ -1,6 +1,6 @@
 /* 路由与初始化 */
 const ROUTES = [
-  ['overview', '总览'], ['vocab', '单词'], ['drill', '刷题'],
+  ['overview', '总览'], ['daily', '打卡'], ['vocab', '单词'], ['drill', '刷题'],
   ['translate', '汉译英'], ['writing', '写作'], ['exam', '模拟考'],
   ['review', '错题本'], ['settings', '设置'],
 ];
@@ -16,6 +16,7 @@ function renderNav() {
 }
 
 async function go(route) {
+  stopDailyTimer();
   current = route;
   renderNav();
   const view = $('#view');

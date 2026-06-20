@@ -53,6 +53,7 @@ Views.overview = async () => {
     el('h1', {}, '备考总览'),
     el('p', { class: 'sub' }, `距考试约 ${daysLeft()} 天 · 目标：通过深大学位英语机考（满分100）`),
     el('div', { class: 'grid cards' },
+      stat('🔥 连续打卡', computeStreak(), '天'),
       stat('已掌握单词', mastered, `/ ${vocab.length}`),
       stat('学习中', learning, ''),
       stat('今日待复习', due + newToday, due ? `含${due}复习` : '新词'),
@@ -61,6 +62,7 @@ Views.overview = async () => {
     ),
     el('h2', {}, '开始练习'),
     el('div', { class: 'grid cards' },
+      tile('🎯', '每日打卡', '30 分钟组合练习，保持连续', 'daily'),
       tile('📚', '背单词', '间隔重复，每天巩固高频词', 'vocab'),
       tile('✍️', '分项刷题', '语法 / 完形 / 阅读，即时解析', 'drill'),
       tile('🈶', '汉译英', 'AI 逐句批改 + 标准译文', 'translate'),
@@ -78,6 +80,171 @@ function stat(k, v, sub) {
 function tile(ico, h, p, route) {
   return el('div', { class: 'card click tile', onclick: () => go(route) },
     el('div', { class: 'tile-ico' }, ico), el('h3', {}, h), el('p', {}, p));
+}
+
+/* ============ 每日打卡 ============ */
+const DAILY_PLAN = [
+  { id: 'vocab', ico: '📚', title: '背单词', desc: '今日新词 + 到期复习' },
+  { id: 'grammar', ico: '✍️', title: '语法 10 题', desc: '你的弱项，重点练', n: 10 },
+  { id: 'comp', ico: '📖', title: '完形 / 阅读 1 篇', desc: '保持阅读手感' },
+  { id: 'trans', ico: '🈶', title: '汉译英 2 句', desc: 'AI 批改纠错', n: 2 },
+];
+let _dailyTimer = null;
+function stopDailyTimer() { if (_dailyTimer) { clearInterval(_dailyTimer); _dailyTimer = null; } }
+
+Views.daily = async () => {
+  await Promise.all([cached('vocab', '/api/vocab'), cached('drill_grammar', '/api/drill/grammar')]);
+  const root = el('div');
+  const panel = el('div');
+  // 计时：在打卡页停留且页面可见时累计学习时长
+  stopDailyTimer();
+  const bar = el('span'), timeLabel = el('span', { class: 'hint' });
+  _dailyTimer = setInterval(() => {
+    if (document.hidden) return;
+    addStudySeconds(1);
+    updateTime();
+  }, 1000);
+  function updateTime() {
+    const s = getToday().seconds;
+    bar.style.width = Math.min(100, s / DAILY_GOAL_SEC * 100) + '%';
+    timeLabel.textContent = `今日已练 ${fmtTime(s)} / 目标 30:00` + (s >= DAILY_GOAL_SEC ? ' ✓ 达标' : '');
+  }
+
+  function renderChecklist() {
+    const t = getToday();
+    const doneCount = DAILY_PLAN.filter(p => t.tasks[p.id]).length;
+    const allDone = doneCount === DAILY_PLAN.length;
+    if (allDone && !t.done) { t.done = true; Progress.save(); }
+    const streak = computeStreak();
+    panel.replaceChildren(
+      el('div', { class: 'row' },
+        el('h1', {}, '每日打卡'), el('span', { class: 'spacer' }),
+        el('span', { class: 'streak' }, '🔥 连续 ', el('b', {}, String(streak)), ' 天')),
+      el('p', { class: 'sub' }, `${todayKey()} · 完成 ${doneCount} / ${DAILY_PLAN.length} 项`),
+      el('div', { class: 'progressbar' }, bar), timeLabel,
+      allDone ? el('div', { class: 'explain ok', style: 'margin:16px 0;font-size:15px' },
+        '🎉 今日打卡完成！坚持就是胜利。' + (getToday().seconds < DAILY_GOAL_SEC ? ' 想多练可继续，时长还没满 30 分钟。' : '')) : el('span'),
+      el('div', { class: 'grid', style: 'margin-top:16px' },
+        ...DAILY_PLAN.map(p => taskCard(p, !!t.tasks[p.id]))),
+    );
+    updateTime();
+  }
+  function taskCard(p, done) {
+    return el('div', { class: 'card click daily-task' + (done ? ' done' : ''), onclick: () => startTask(p) },
+      el('div', { class: 'row' },
+        el('span', { class: 'tile-ico' }, done ? '✅' : p.ico),
+        el('div', {}, el('h3', { style: 'margin:0' }, p.title), el('p', { style: 'margin:0;color:var(--muted);font-size:13px' }, p.desc)),
+        el('span', { class: 'spacer' }),
+        el('span', { class: 'pill' + (done ? '' : ' tag') }, done ? '已完成' : '去练习 ›')));
+  }
+  function startTask(p) {
+    const back = () => renderChecklist();
+    if (p.id === 'vocab') runDailyVocab(panel, back);
+    else if (p.id === 'grammar') runDailyMCQ(panel, p.n, back, p.title);
+    else if (p.id === 'comp') runDailyComp(panel, back);
+    else if (p.id === 'trans') runDailyTrans(panel, p.n, back);
+  }
+  root.append(panel);
+  renderChecklist();
+  return root;
+};
+
+function dailyHeader(title, onBack) {
+  return el('div', { class: 'row', style: 'margin-bottom:6px' },
+    el('h1', {}, title), el('span', { class: 'spacer' }),
+    el('button', { class: 'btn subtle', onclick: onBack }, '返回打卡'));
+}
+
+function runDailyVocab(panel, onExit) {
+  const vocab = Cache.vocab || [];
+  const session = shuffle([...dueWords(vocab), ...newWords(vocab, CONFIG.daily_new_words)]);
+  if (!session.length) { markTask('vocab'); toast('今天没有待复习的单词，已完成'); return onExit(); }
+  let i = 0;
+  const stage = el('div', { class: 'card' });
+  const bar = el('span');
+  panel.replaceChildren(dailyHeader('背单词', onExit),
+    el('p', { class: 'sub' }, `${session.length} 个 · 点击卡片显示释义`),
+    el('div', { class: 'progressbar' }, bar), stage);
+  render();
+  function render() {
+    if (i >= session.length) { markTask('vocab'); toast('背单词完成 ✓'); return onExit(); }
+    bar.style.width = (i / session.length * 100) + '%';
+    const w = session[i]; let flipped = false;
+    const spk = el('button', { class: 'speak', onclick: e => { e.stopPropagation(); speak(w.word); } }, '🔊');
+    const face = el('div', { class: 'flash' }, el('div', { class: 'word' }, w.word, spk), el('div', { class: 'pos' }, w.pos));
+    stage.replaceChildren(face); speak(w.word);
+    face.onclick = () => {
+      if (flipped) return; flipped = true;
+      face.append(el('div', { class: 'mean' }, w.meaning));
+      stage.append(el('div', { class: 'row', style: 'margin-top:16px;justify-content:center' },
+        el('button', { class: 'btn subtle', onclick: () => rate(false) }, '不认识'),
+        el('button', { class: 'btn', onclick: () => rate(true) }, '认识')));
+    };
+    function rate(k) { srsReview(w.word, k); i++; render(); }
+  }
+}
+
+function runDailyMCQ(panel, n, onExit, title) {
+  const pool = shuffle(Cache.drill_grammar || []).slice(0, n);
+  let i = 0, right = 0;
+  const head = el('p', { class: 'sub' }), box = el('div');
+  panel.replaceChildren(dailyHeader(title, onExit), head, box);
+  next();
+  function next() {
+    if (i >= pool.length) { markTask('grammar'); toast(`语法完成，正确 ${right}/${pool.length}`); return onExit(); }
+    head.textContent = `第 ${i + 1} / ${pool.length} 题 · 正确 ${right}`;
+    const q = pool[i];
+    box.replaceChildren(mcqCard(q, {
+      onAnswer: ok => {
+        if (ok) right++; else addWrong({ kind: 'grammar', q });
+        box.append(el('div', { class: 'row', style: 'margin-top:12px' },
+          el('button', { class: 'btn', onclick: () => { i++; next(); } }, i + 1 >= pool.length ? '完成 ✓' : '下一题 →')));
+      }
+    }));
+  }
+}
+
+async function runDailyComp(panel, onExit) {
+  const useReading = Math.random() < 0.5;
+  const pool = await cached(useReading ? 'drill_reading' : 'drill_cloze', useReading ? '/api/drill/reading' : '/api/drill/cloze');
+  if (!pool.length) { markTask('comp'); return onExit(); }
+  const item = pool[Math.floor(Math.random() * pool.length)];
+  const block = useReading ? readingBlock(item, { instant: true }) : clozeBlock(item, { instant: true });
+  panel.replaceChildren(dailyHeader(useReading ? '阅读理解' : '完形填空', onExit), block,
+    el('div', { class: 'row', style: 'margin:16px 0' },
+      el('button', { class: 'btn', onclick: () => { markTask('comp'); toast('阅读完成 ✓'); onExit(); } }, '完成本篇 ✓')));
+}
+
+async function runDailyTrans(panel, n, onExit) {
+  const list = await cached('translation', '/api/translation');
+  const items = shuffle(list).slice(0, n);
+  let i = 0;
+  const head = el('p', { class: 'sub' }), box = el('div');
+  panel.replaceChildren(dailyHeader('汉译英', onExit), head, box);
+  render();
+  function render() {
+    if (i >= items.length) { markTask('trans'); toast('汉译英完成 ✓'); return onExit(); }
+    const q = items[i];
+    head.textContent = `第 ${i + 1} / ${items.length} 句 · 考点：${q.point || '综合'}`;
+    const ta = el('textarea', { placeholder: '输入你的英文翻译…' });
+    const result = el('div');
+    const nextBtn = el('button', { class: 'btn subtle', onclick: () => { i++; render(); } }, i + 1 >= items.length ? '完成 ✓' : '下一句 →');
+    box.replaceChildren(el('div', { class: 'card' }, el('div', { class: 'stem' }, q.zh), ta,
+      el('div', { class: 'row', style: 'margin-top:12px' },
+        el('button', { class: 'btn', onclick: grade }, 'AI 批改'),
+        el('button', { class: 'btn ghost', onclick: () => result.replaceChildren(el('div', { class: 'explain ok' }, '参考：' + q.ref)) }, '看参考'),
+        el('span', { class: 'spacer' }), nextBtn), result));
+    async function grade() {
+      if (!ta.value.trim()) return toast('先写点东西');
+      if (!CONFIG.api_key) { result.replaceChildren(el('div', { class: 'explain ok' }, '未配置 AI，参考：' + q.ref)); return; }
+      result.replaceChildren(el('div', { class: 'explain' }, el('span', { class: 'spin' }), ' AI 批改中…'));
+      try {
+        const r = await postJSON('/api/grade', { type: 'translation', zh: q.zh, ref: q.ref, point: q.point, answer: ta.value });
+        result.replaceChildren(gradeView(r, q.ref));
+        if (typeof r.score === 'number' && r.score < 3) addWrong({ kind: 'translation', q });
+      } catch (e) { result.replaceChildren(el('div', { class: 'explain no' }, '批改失败：' + e.message)); }
+    }
+  }
 }
 
 /* ============ 背单词 ============ */
