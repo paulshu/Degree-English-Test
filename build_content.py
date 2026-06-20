@@ -143,6 +143,111 @@ def _parse_grammar_block(region, source):
     return items
 
 
+CLOZE_HEADS = ("完形填空", "完型填空")
+CLOZE_END = ("阅读理解", "翻译", "英译汉", "汉译英", "写作", "短文写作", "作文", "词汇与语法")
+BLANK_RE = re.compile(r"_\s*(\d{1,3})\s*_")
+CLOZE_Q_RE = re.compile(r"^\s*(\d{1,3})\s*[\.、]\s*(请选择)?")
+
+
+def _region(paras, heads, ends):
+    start = None
+    for i, t in enumerate(paras):
+        if len(t) <= 14 and any(h in t for h in heads):
+            start = i + 1
+            break
+    if start is None:
+        return []
+    end = len(paras)
+    for j in range(start, len(paras)):
+        if len(paras[j]) <= 14 and any(h in paras[j] for h in ends):
+            end = j
+            break
+    return paras[start:end]
+
+
+def _parse_cloze(region, source):
+    # 切分：题目区从第一条 "NN.请选择" / "NN." 且其后是选项 开始
+    qstart = None
+    for i, t in enumerate(region):
+        if CLOZE_Q_RE.match(t) and BLANK_RE.search(t) is None and len(t) < 30:
+            # 形如 "56.请选择" 或 "56."（短，且不是正文句）
+            if "请选择" in t or i + 1 < len(region) and OPT_RE.match(region[i + 1]):
+                qstart = i
+                break
+    if qstart is None:
+        return None
+    passage = "\n".join(region[:qstart]).strip()
+    # 解析题目
+    items, i, n = [], qstart, len(region)
+    while i < n:
+        qm = CLOZE_Q_RE.match(region[i])
+        if not qm:
+            i += 1
+            continue
+        num = int(qm.group(1))
+        opts, answer, expl = [], None, []
+        i += 1
+        while i < n:
+            am = ANS_RE.search(region[i])
+            om = OPT_RE.match(region[i])
+            if am:
+                answer = am.group(1).upper(); i += 1; break
+            if om:
+                opts.append(om.group(2).strip()); i += 1
+            elif CLOZE_Q_RE.match(region[i]):
+                break
+            else:
+                i += 1
+        while i < n and not CLOZE_Q_RE.match(region[i]):
+            if "参考答案" not in region[i]:
+                expl.append(region[i].strip())
+            i += 1
+        if answer in ("A", "B", "C", "D") and len(opts) >= 3:
+            items.append({"num": num, "options": opts, "answer": answer, "explanation": " ".join(expl).strip()})
+    # 用空位顺序重新编号 1..k，并把 _NN_ 换成 {{seq}}
+    order = [int(x) for x in BLANK_RE.findall(passage)]
+    if not order or not items:
+        return None
+    remap = {orig: idx + 1 for idx, orig in enumerate(order)}
+    passage = BLANK_RE.sub(lambda m: "{{%d}}" % remap.get(int(m.group(1)), 0), passage)
+    out_items = []
+    for it in items:
+        seq = remap.get(it["num"])
+        if seq:
+            out_items.append({"n": seq, "options": it["options"], "answer": it["answer"], "explanation": it["explanation"]})
+    out_items.sort(key=lambda x: x["n"])
+    if len(out_items) < 5:
+        return None
+    return {"passage": passage, "items": out_items, "source": source}
+
+
+def build_cloze_bank():
+    folders = [
+        ("模拟题/开放大学全真模拟", REF / "4.模拟题/开放大学【全国版】/全真模拟题两套【有答案】"),
+        ("开放大学历年真题", REF / "2.真题/2.开放大学全国版/有答案版"),
+    ]
+    bank, seen = [], set()
+    for label, folder in folders:
+        if not folder.exists():
+            continue
+        for fp in sorted(folder.glob("*.docx")):
+            try:
+                paras = _docx_paragraphs(fp)
+            except Exception:
+                continue
+            region = _region(paras, CLOZE_HEADS, CLOZE_END)
+            cz = _parse_cloze(region, label) if region else None
+            if cz:
+                key = cz["passage"][:40]
+                if key in seen:
+                    continue
+                seen.add(key)
+                bank.append(cz)
+    out = DATA / "cloze_bank.json"
+    out.write_text(json.dumps(bank, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"cloze_bank.json: {len(bank)} 篇 -> {out}")
+
+
 def build_grammar_bank():
     sources = [
         ("模拟题/开放大学全真模拟", REF / "4.模拟题/开放大学【全国版】/全真模拟题两套【有答案】"),
@@ -173,3 +278,4 @@ def build_grammar_bank():
 if __name__ == "__main__":
     build_vocab()
     build_grammar_bank()
+    build_cloze_bank()

@@ -144,7 +144,9 @@ def drill_pool(section):
             pool.append(q)
         return pool
     if section == "cloze":
-        return [{**ex["cloze"], "source": ex["name"]} for ex in exams if ex.get("cloze")]
+        pool = [{**ex["cloze"], "source": ex["name"]} for ex in exams if ex.get("cloze")]
+        pool += load_json(DATA / "cloze_bank.json", [])
+        return pool
     if section == "reading":
         pool = []
         for ex in exams:
