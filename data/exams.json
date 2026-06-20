@@ -1,0 +1,87 @@
+[
+{
+ "id": "sz2026sample",
+ "name": "2026年深圳大学学位英语样卷",
+ "duration_min": 100,
+ "grammar": [
+  {"stem": "—— He hardly has anything nowadays, ____ ?  —— No, I don't think so!", "options": ["has he", "hasn't he", "does he", "doesn't he"], "answer": "C", "explanation": "hardly 含否定意义，反意疑问句用肯定；has 在此是实义动词，用 does he。"},
+  {"stem": "Twenty miles ____ a long way to cover.", "options": ["is", "have been", "are", "were"], "answer": "A", "explanation": "表示距离的复数名词作主语，视为整体，谓语用单数 is。"},
+  {"stem": "When there are small children around, it is necessary to put bottles of pills out of ____.", "options": ["hold", "hand", "place", "reach"], "answer": "D", "explanation": "out of reach（够不着）为固定搭配。"},
+  {"stem": "The letters PTO ____ Parent-Teacher Organization.", "options": ["stand for", "call for", "head for", "care for"], "answer": "A", "explanation": "stand for（代表、是……的缩写）。"},
+  {"stem": "When applying for a ____ in the office, he was told to see the manager.", "options": ["location", "profession", "career", "position"], "answer": "D", "explanation": "position（职位）可数且指具体岗位，apply for a position。"},
+  {"stem": "He is ____ that I'd like to introduce him to you.", "options": ["such noble person", "so noble person", "such a noble person", "so a noble person"], "answer": "C", "explanation": "such + a + 形容词 + 单数名词；so + 形容词 + a + 名词。此处用 such a noble person。"},
+  {"stem": "Have a cigarette, ____ ?", "options": ["will you", "don't you", "do you", "aren't you"], "answer": "A", "explanation": "祈使句的反意疑问句用 will you。"},
+  {"stem": "Eat as many vegetables, for they are rich ____ iron.", "options": ["of", "in", "with", "for"], "answer": "B", "explanation": "be rich in（富含）。"},
+  {"stem": "It is no use ____ that you didn't know the truth.", "options": ["pretend", "to be pretending", "pretending", "pretended"], "answer": "C", "explanation": "It is no use doing sth.（做某事没用）。"},
+  {"stem": "He ____ Chinese history and knows a lot about it.", "options": ["is strict with", "is interested in", "is satisfied with", "is busy doing"], "answer": "B", "explanation": "be interested in（对……感兴趣），与后句 knows a lot 呼应。"},
+  {"stem": "Some of the guests ____ to the party were from other cities.", "options": ["to invite", "invited", "being invited", "had been invited"], "answer": "B", "explanation": "过去分词 invited 作后置定语，表被动且已完成。"},
+  {"stem": "Nowhere else in the world ____ more friendly people than in this small town.", "options": ["you might find", "you will find", "can you find", "should you find"], "answer": "C", "explanation": "否定词 Nowhere 置于句首，主句部分倒装：can you find。"},
+  {"stem": "—— Thank you so much for your lovely gift.  —— ____.", "options": ["Never mind", "I'm glad you like it", "Please don't say so", "No, it's not so good"], "answer": "B", "explanation": "对感谢的得体回应：I'm glad you like it。"},
+  {"stem": "It was during the morning rush hour ____ the accident happened.", "options": ["when", "that", "before", "while"], "answer": "B", "explanation": "强调句 It was...that...，强调时间状语时仍用 that。"},
+  {"stem": "Although many people are ____ on going abroad, he prefers to stay in his own country.", "options": ["keen", "crazy", "mad", "eager"], "answer": "A", "explanation": "be keen on（热衷于）。"},
+  {"stem": "Had he worked harder, he ____ the exams.", "options": ["must have got through", "could get through", "would get through", "would have got through"], "answer": "D", "explanation": "虚拟语气倒装（省略 if），对过去的虚拟：would have done。"},
+  {"stem": "\"The key to ____ the medical problems at the roots is health care reform\", said the minister.", "options": ["solve", "solving", "being solved", "be solved"], "answer": "B", "explanation": "the key to 中 to 为介词，后接动名词 solving。"},
+  {"stem": "He used ____ on the right in China, but he soon got used ____ on the left in England.", "options": ["to drive; to drive", "to drive; driving", "to driving; to drive", "to drive; to driving"], "answer": "D", "explanation": "used to do（过去常常）；be/get used to doing（习惯于做）。"},
+  {"stem": "The students in that university are not fewer than ____ in our university.", "options": ["the one", "that", "them", "those"], "answer": "D", "explanation": "替代前面可数复数名词 students，用 those。"},
+  {"stem": "It is required that students ____ at least two clubs in the university.", "options": ["will attend", "would attend", "attend", "are to attend"], "answer": "C", "explanation": "It is required that + 主语 + (should) + 动词原形，虚拟语气，用 attend。"}
+ ],
+ "cloze": {
+  "passage": "Many teenagers act against their parents' wishes. If we {{1}} neatness, our teenagers will be sloppy. They'll leave their rooms {{2}} and their clothes dirty. If we {{3}} good manners, they will act poorly. For example, they'll {{4}} conversations. If we enjoy language that is beautiful, they will speak slang. If we treasure peace, they will {{5}} others. If we are concerned {{6}} health, they will wear summer clothes in freezing weather. Nothing we do {{7}} this, but we still try.\n\nParents usually respond in the following way. First, we get hard. When this fails, we {{8}} kindness. When no results follow, we try {{9}}. When gentle reasoning {{10}} deaf ears, we return to threats and punishments.\n\nWhat can parents do to stay {{11}}? Experts advise them to stop worrying in the {{12}} of the unavoidable. Wise parents have a better idea of {{13}} they should do. They know that fighting a teenager, like fighting a tide, is {{14}} failure. When {{15}} in a cross-current, experienced swimmers stop struggling. They float and let the tide carry them, {{16}} they find a firm footing. Parents should act in the {{17}} way. They should {{18}} with life, paying attention to what is happening with their children. By remaining aware, but not opposing a child's actions, a parent makes himself {{19}} as a guide. And when trouble comes, as it always does with teenagers, the understanding parent will advise the right thing to do. This will {{20}} on many problems. And everyone will be happier.",
+  "items": [
+   {"n": 1, "options": ["value", "complain", "envy"], "answer": "A"},
+   {"n": 2, "options": ["disliked", "disgusting", "disordered"], "answer": "C"},
+   {"n": 3, "options": ["insist on in", "insist on to", "insist on"], "answer": "C"},
+   {"n": 4, "options": ["interrupt", "hinder", "pause"], "answer": "A"},
+   {"n": 5, "options": ["brush with", "quarrel with", "challenge with"], "answer": "B"},
+   {"n": 6, "options": ["for", "to", "about"], "answer": "C"},
+   {"n": 7, "options": ["changes", "exchanges", "breaks"], "answer": "A"},
+   {"n": 8, "options": ["turn to", "turn on", "turn over"], "answer": "A"},
+   {"n": 9, "options": ["to reason", "reasoning", "reason"], "answer": "B"},
+   {"n": 10, "options": ["drops in", "reflects upon", "falls on"], "answer": "C"},
+   {"n": 11, "options": ["reasonably", "reasonable", "reasoning"], "answer": "B"},
+   {"n": 12, "options": ["appearance", "face", "look"], "answer": "B"},
+   {"n": 13, "options": ["that", "which", "what"], "answer": "C"},
+   {"n": 14, "options": ["inviting", "encouraging", "requesting"], "answer": "A"},
+   {"n": 15, "options": ["caught", "engaged", "adjusted"], "answer": "A"},
+   {"n": 16, "options": ["after", "if", "until"], "answer": "C"},
+   {"n": 17, "options": ["same", "alike", "equal"], "answer": "A"},
+   {"n": 18, "options": ["fly", "float", "flow"], "answer": "C"},
+   {"n": 19, "options": ["acceptable", "available", "valuable"], "answer": "B"},
+   {"n": 20, "options": ["cut in", "cut off", "cut down"], "answer": "C"}
+  ]
+ },
+ "reading": [
+  {
+   "passage": "Gladys Holm was a secretary. She worked in an office all her life. Gladys earned about $15,000 a year. She died when she was 86 years old. And she left a big surprise —— $18 million! She gave the money to a children's hospital.\n\nGladys Holm never got married or had any children. But she always liked children, and she wanted to help them. When her friend's daughter was ill in hospital, Gladys brought her a teddy bear. After that, she visited the hospital many times. Every time she visited, she brought teddy bears for those children. After that, people started to call Gladys the \"Teddy Bear Lady\".\n\nGladys always gave toys and presents to her friends and family but no one knew she had a lot of money. She lived in a small house outside Chicago. Everyone was very surprised when they learned she was a millionaire. A family friend said, \"She always gave us nice presents and things, but we didn't know she was rich.\"\n\nHow did Gladys get so much money? She asked her boss how to earn more money, and she listened to what he said. She bought the stocks that he told her to buy, and she got very rich. Before she died, she talked to her friends about \"giving something to the children's hospital\". No one knew that the \"something\" was $18 million!",
+   "questions": [
+    {"stem": "Gladys Holm often visited the hospital and gave children teddy bears because ____.", "options": ["she had too much money", "she had a lot of teddy bears", "she had never got married and had no children", "she liked children very much"], "answer": "D", "explanation": "原文 \"she always liked children, and she wanted to help them\"。"},
+    {"stem": "People started to call Gladys the \"Teddy Bear Lady\" ____.", "options": ["after she visited the children in hospital many times", "after she died", "before her friend's daughter was ill", "before she worked with his boss"], "answer": "A", "explanation": "她多次探访并送泰迪熊后，人们才这样称呼她。"},
+    {"stem": "Everyone was surprised that ____.", "options": ["Gladys lived such a long life", "Gladys lived in a small house outside Chicago", "Gladys had so much money", "Gladys always gave her friends nice presents"], "answer": "C", "explanation": "大家惊讶于她竟如此富有（is a millionaire）。"},
+    {"stem": "____, so she got rich.", "options": ["Gladys earned $15,000 a year as a secretary", "Gladys did what the boss told her to do", "Gladys got the money from the boss", "Gladys did another job in the hospital"], "answer": "B", "explanation": "她照老板的建议买股票，因而致富。"}
+   ]
+  },
+  {
+   "passage": "Before I even started school, people felt that I was not going to amount to much. At the age of four, I started speech lessons because I could not even speak well enough to be understood.\n\nFirst grade was a struggle. I not only had difficulty speaking, but I was expected to learn to read and I just couldn't do it. My parents grew more and more worried. They bought books and offered great rewards if I could read one of them from start to finish to them. Well, with my speech problems and now my reading problems, I did not like to do reading and so refused to do it whenever possible.\n\nSecond grade was not much better. It was in the second grade that the teacher decided that I needed special education. I remember the days of taking the physical exams. However, after all that, they decided that I did not qualify for special education.\n\nIt was in third grade that a new school was built close to where I lived. I remember going there with my parents and helping to get the school ready so that we could transfer. It was a happy day that we started school at Vandalia. However, things did not get better as my parent expected.\n\nIt was now time for fifth grade. Mrs. Wakefield was my teacher, and if ever there was a teacher that deserved a gold star, it was her. She did not make me feel upset. Instead, she helped me in so many ways and built my self-confidence so that I actually did believe that I could do something special. And that is just what I did.\n\nFor the past 22 years, I have been a fifth grade teacher. Because of Mrs. Wakefield's influence in my life, I am now encouraging students who have had difficulties in their lives to believe that they can overcome and become someone. I have won a large number of awards but I know that all of them belong to one fifth grade teacher who believed in me and encouraged me to be all that I could be.\n\nI still have a class picture of her with her fifth grade class hanging on the wall of my office, encouraging other teachers to have confidence in their students.",
+   "questions": [
+    {"stem": "What does the underlined phrase \"amount to much\" mean in Paragraph 1?", "options": ["Get rich.", "Get successful.", "Get recovered.", "Become healthy."], "answer": "B", "explanation": "amount to much 指有出息、有成就，即 get successful。"},
+    {"stem": "From the second paragraph we know that ____.", "options": ["the writer's parents lost confidence in the writer completely", "the writer's speech problems didn't stop him from reading", "the writer's parents tried many things to encourage him", "the writer couldn't improve his speech ability from reading"], "answer": "C", "explanation": "父母买书、设奖励，说明他们多方鼓励。"},
+    {"stem": "What can we infer from the passage?", "options": ["The writer's parents expected him to get improved in his speech ability.", "The new school was far away from where they lived.", "The teachers in the new school were gold stars.", "The writer himself wanted to transfer to a new school."], "answer": "A", "explanation": "父母一直期待他在表达能力上有所改善。"},
+    {"stem": "In which grade did the turning point in writer's life appear?", "options": ["In Grade Two.", "In Grade Three", "In Grade Four", "In Grade Five"], "answer": "D", "explanation": "五年级遇到 Mrs. Wakefield，建立了自信，是人生转折点。"}
+   ]
+  }
+ ],
+ "translation": [
+  {"zh": "他给我买了一个生日礼物。", "ref": "He bought me a birthday present.", "point": "buy sb. sth. 双宾语结构"},
+  {"zh": "他们正在等汽车。", "ref": "They are waiting for the bus.", "point": "现在进行时；wait for"},
+  {"zh": "我经常听音乐。", "ref": "I often listen to music.", "point": "一般现在时；listen to"},
+  {"zh": "我的家乡发生了许多变化。", "ref": "Many changes have taken place in my hometown.", "point": "take place（发生）；现在完成时"},
+  {"zh": "这个问题正在讨论中。", "ref": "This problem is being discussed.", "point": "现在进行时的被动语态 is being done"}
+ ],
+ "writing": {
+  "title": "On Internet",
+  "minutes": 30,
+  "min_words": 120,
+  "outline": ["因特网的重要性；", "使用因特网出现的问题；", "结论。"]
+ }
+}
+]

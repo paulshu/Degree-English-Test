@@ -1,0 +1,6 @@
+{
+ "base_url": "https://api.deepseek.com",
+ "model": "deepseek-v4-pro",
+ "api_key": "",
+ "daily_new_words": 20
+}

@@ -1,0 +1,117 @@
+/* 全局状态、接口封装、进度与记忆算法、工具函数 */
+const EXAM_DATE = '2026-10-18'; // 预计考试日（10月），可在「设置」调整
+
+// ---------- DOM 小工具 ----------
+const $ = (sel, root = document) => root.querySelector(sel);
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v;
+    else if (k === 'html') n.innerHTML = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (v !== null && v !== undefined) n.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) n.append(k.nodeType ? k : document.createTextNode(k));
+  return n;
+}
+// 朗读英文（系统语音合成）
+let _enVoice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  _enVoice = vs.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Alex|Daniel|Karen/i.test(v.name))
+    || vs.find(v => /en[-_]US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function speak(text) {
+  if (!('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US'; u.rate = 0.9;
+    if (_enVoice) u.voice = _enVoice;
+    speechSynthesis.speak(u);
+  } catch (e) { }
+}
+
+let toastT;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ---------- 接口 ----------
+async function getJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+  return r.json();
+}
+async function postJSON(url, body) {
+  const r = await fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.detail || data.error || r.statusText);
+  return data;
+}
+
+// ---------- 进度（本地 + 后端持久化） ----------
+const Progress = {
+  data: { vocab: {}, wrong: [], history: [], examDate: EXAM_DATE },
+  async load() {
+    const d = await getJSON('/api/progress').catch(() => ({}));
+    this.data = Object.assign({ vocab: {}, wrong: [], history: [], examDate: EXAM_DATE }, d);
+    return this.data;
+  },
+  _t: null,
+  save() {
+    clearTimeout(this._t);
+    this._t = setTimeout(() => postJSON('/api/progress', this.data).catch(() => {}), 400);
+  },
+};
+
+// ---------- Leitner 间隔重复 ----------
+const SRS_DAYS = [0, 1, 2, 4, 7, 15];   // box 1..5（box0=新词当天）
+const DAY = 86400000;
+function srsCard(word) {
+  return Progress.data.vocab[word] || (Progress.data.vocab[word] = { box: 0, due: 0, seen: 0, wrong: 0 });
+}
+function srsReview(word, known) {
+  const c = srsCard(word);
+  c.seen++;
+  if (known) c.box = Math.min(c.box + 1, SRS_DAYS.length - 1);
+  else { c.box = 1; c.wrong++; }
+  c.due = Date.now() + SRS_DAYS[c.box] * DAY;
+  Progress.save();
+}
+function dueWords(vocab) {
+  const now = Date.now();
+  return vocab.filter(w => { const c = Progress.data.vocab[w.word]; return c && c.box > 0 && c.due <= now; });
+}
+function newWords(vocab, limit) {
+  return vocab.filter(w => !Progress.data.vocab[w.word]).slice(0, limit);
+}
+
+// ---------- 错题本 ----------
+function addWrong(item) {
+  const w = Progress.data.wrong;
+  // 用 stem/zh 去重，避免重复堆积
+  const key = item.q.stem || item.q.zh || JSON.stringify(item.q).slice(0, 60);
+  const i = w.findIndex(x => (x.q.stem || x.q.zh || JSON.stringify(x.q).slice(0, 60)) === key);
+  if (i >= 0) w.splice(i, 1);
+  w.unshift({ ...item, ts: Date.now() });
+  if (w.length > 300) w.length = 300;
+  Progress.save();
+}
+function removeWrong(idx) { Progress.data.wrong.splice(idx, 1); Progress.save(); }
+
+// ---------- 通用 ----------
+const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+function answerIndex(ans) { return typeof ans === 'string' ? LETTERS.indexOf(ans.trim().toUpperCase()) : ans; }
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; }
+function daysLeft() {
+  const d = (new Date(Progress.data.examDate || EXAM_DATE) - new Date()) / DAY;
+  return Math.max(0, Math.ceil(d));
+}
+function fmtTime(s) { const m = (s / 60) | 0; return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }
