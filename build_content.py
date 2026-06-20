@@ -275,7 +275,100 @@ def build_grammar_bank():
     print(f"grammar_bank.json: {len(bank)} 题 -> {out}")
 
 
+# ---------- 从广东省真题 PDF 抽取阅读 + 词汇语法 ----------
+GD_DIR = REF / "2.真题/1.广东省"
+
+
+def _pdf_text(path):
+    from pypdf import PdfReader
+    return "\n".join((p.extract_text() or "") for p in PdfReader(str(path)).pages)
+
+
+def _answer_map(t):
+    """从「参考答案」之后解析 题号->字母。"""
+    am = re.search(r"参考答案", t)
+    ans = {}
+    if am:
+        for m in re.finditer(r"\b(\d{1,2})\.\s*([A-D])\b", t[am.start():]):
+            ans.setdefault(int(m.group(1)), m.group(2))
+    return ans
+
+
+def _parse_mcqs(body, ans):
+    """从一段文本中按「题号. 题干 A. B. C. D.」解析单选题（候选法，容忍换行）。"""
+    cands = []
+    for m in re.finditer(r"(\d{1,2})\.\s*(?=[A-Za-z“\"'])", body):
+        nxt = body[m.end():m.end() + 300]
+        if "A." in nxt and "B." in nxt and int(m.group(1)) in ans:
+            cands.append((m.start(), m.end(), int(m.group(1))))
+    out = []
+    for k, (st, en, num) in enumerate(cands):
+        blk = body[en: cands[k + 1][0] if k + 1 < len(cands) else len(body)]
+        om = re.search(r"A\.\s*(.+?)\s+B\.\s*(.+?)\s+C\.\s*(.+?)\s+D\.\s*(.+)", blk, re.S)
+        if not om:
+            continue
+        stem = re.sub(r"\s+", " ", blk[:om.start()]).strip()
+        opts = [re.sub(r"\s+", " ", g).strip().rstrip(".") for g in om.groups()]
+        if len(stem) > 5 and all(opts) and len(opts) == 4:
+            out.append({"stem": stem, "options": opts, "answer": ans[num], "_num": num})
+    return out
+
+
+def build_pdf_banks():
+    reading, grammar, seen_r, seen_g = [], [], set(), set()
+    if not GD_DIR.exists():
+        print("未找到广东真题目录，跳过")
+        return
+    for fp in sorted(GD_DIR.glob("广东省学位英语真题*.pdf")):
+        year = re.search(r"\[(.*?)\]", fp.name)
+        year = year.group(1) if year else fp.stem
+        src = f"广东真题{year}"
+        try:
+            t = _pdf_text(fp)
+        except Exception as e:
+            print("跳过", fp.name, e)
+            continue
+        ans = _answer_map(t)
+        if not ans:
+            continue
+        # 阅读
+        s = re.search(r"Reading Comprehension", t)
+        e = re.search(r"Vocabulary and Structure", t)
+        if s and e:
+            region = t[s.end():e.start()]
+            parts = re.split(r"Passage\s+(One|Two|Three|Four|Five)\b", region)
+            for i in range(1, len(parts), 2):
+                body = parts[i + 1]
+                qs = _parse_mcqs(body, ans)
+                if not qs:
+                    continue
+                first = body.find(str(qs[0]["_num"]) + ".")
+                passage = re.sub(r"\s*\n\s*", " ", body[:first].strip()) if first > 0 else ""
+                for q in qs:
+                    q.pop("_num", None)
+                if len(passage) > 80 and len(qs) >= 3:
+                    key = passage[:40]
+                    if key not in seen_r:
+                        seen_r.add(key)
+                        reading.append({"passage": passage, "questions": qs, "source": src})
+        # 词汇与语法（Vocabulary and Structure 到 Cloze）
+        vs = re.search(r"Vocabulary and Structure", t)
+        ve = re.search(r"Cloze Test|Part\s+IV", t)
+        if vs and ve and ve.start() > vs.end():
+            for q in _parse_mcqs(t[vs.end():ve.start()], ans):
+                q.pop("_num", None)
+                key = re.sub(r"\s+", "", q["stem"]).lower()[:50]
+                if key not in seen_g:
+                    seen_g.add(key)
+                    grammar.append({**q, "explanation": "", "tag": "广东真题", "source": src})
+    (DATA / "reading_bank.json").write_text(json.dumps(reading, ensure_ascii=False, indent=1), "utf-8")
+    (DATA / "grammar_gd.json").write_text(json.dumps(grammar, ensure_ascii=False, indent=1), "utf-8")
+    print(f"reading_bank.json: {len(reading)} 篇 / {sum(len(p['questions']) for p in reading)} 题")
+    print(f"grammar_gd.json: {len(grammar)} 题")
+
+
 if __name__ == "__main__":
     build_vocab()
     build_grammar_bank()
     build_cloze_bank()
+    build_pdf_banks()

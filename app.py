@@ -142,6 +142,8 @@ def drill_pool(section):
             pool.append({**q, "source": q.get("source", "强化练习")})
         for q in load_json(DATA / "grammar_bank.json", []):
             pool.append(q)
+        for q in load_json(DATA / "grammar_gd.json", []):
+            pool.append(q)
         return pool
     if section == "cloze":
         pool = [{**ex["cloze"], "source": ex["name"]} for ex in exams if ex.get("cloze")]
@@ -152,6 +154,7 @@ def drill_pool(section):
         for ex in exams:
             for p in ex.get("reading", []):
                 pool.append({**p, "source": ex["name"]})
+        pool += load_json(DATA / "reading_bank.json", [])
         return pool
     return []
 
