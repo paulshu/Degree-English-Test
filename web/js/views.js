@@ -130,12 +130,14 @@ Views.daily = async () => {
     updateTime();
   }
   function taskCard(p, done) {
+    const cnt = dailyCount(p.id), tgt = DAILY_TARGET[p.id];
+    const status = done ? '已完成' : (cnt > 0 ? `${cnt}/${tgt} ›` : '去练习 ›');
     return el('div', { class: 'card click daily-task' + (done ? ' done' : ''), onclick: () => startTask(p) },
       el('div', { class: 'row' },
         el('span', { class: 'tile-ico' }, done ? '✅' : p.ico),
         el('div', {}, el('h3', { style: 'margin:0' }, p.title), el('p', { style: 'margin:0;color:var(--muted);font-size:13px' }, p.desc)),
         el('span', { class: 'spacer' }),
-        el('span', { class: 'pill' + (done ? '' : ' tag') }, done ? '已完成' : '去练习 ›')));
+        el('span', { class: 'pill' + (done ? '' : ' tag') }, status)));
   }
   function startTask(p) {
     const back = () => renderChecklist();
@@ -185,6 +187,7 @@ function runDailyMCQ(panel, n, onExit, title) {
     const q = pool[i];
     box.replaceChildren(mcqCard(q, {
       onAnswer: ok => {
+        bumpDaily('grammar');
         if (ok) right++; else addWrong({ kind: 'grammar', q });
         box.append(el('div', { class: 'row', style: 'margin-top:12px' },
           el('button', { class: 'btn', onclick: () => { i++; next(); } }, i + 1 >= pool.length ? '完成 ✓' : '下一题 →')));
@@ -369,6 +372,7 @@ function runGenQuiz(box, pool) {
     const q = pool[i];
     area.replaceChildren(mcqCard(q, {
       onAnswer: ok => {
+        bumpDaily('grammar');
         if (ok) right++; else addWrong({ kind: 'grammar', q });
         area.append(el('div', { class: 'row', style: 'margin-top:12px' },
           el('button', { class: 'btn', onclick: () => { i++; next(); } }, i + 1 >= pool.length ? '完成 ✓' : '下一题 →')));
@@ -396,6 +400,7 @@ async function drillGrammar(root) {
     const q = pool[i];
     box.replaceChildren(mcqCard(q, {
       onAnswer: ok => {
+        bumpDaily('grammar');
         if (ok) right++; else addWrong({ kind: 'grammar', q });
         box.append(el('div', { class: 'row', style: 'margin-top:12px' },
           el('button', { class: 'btn', onclick: () => { i++; next(); } }, '下一题 →')));
@@ -432,6 +437,7 @@ function clozeBlock(cz, { instant, record }) {
       if (instant) { btns.forEach((b, j) => { b.disabled = true; if (j === ansIdx) b.classList.add('correct'); }); if (!ok) btns[i].classList.add('wrong'); }
       else btns.forEach((b, j) => { b.disabled = true; if (j === i) b.classList.add('correct'); });
       if (ok) right++; record && record(it.n, i, ok);
+      if (instant) bumpDaily('comp');
       if (instant && done === cz.items.length) sums.replaceChildren(el('div', { class: 'explain ok' }, `完成！正确 ${right} / ${cz.items.length}`));
     }
     wrap.append(line);
@@ -457,7 +463,7 @@ function readingBlock(p, { instant, record }) {
   wrap.append(el('div', { class: 'passage' }, p.passage));
   let right = 0;
   p.questions.forEach((q, qi) => wrap.append(mcqCard(q, {
-    instant, onAnswer: (ok, i) => { if (ok) right++; else if (instant) addWrong({ kind: 'reading', q }); record && record(qi, i, ok); }
+    instant, onAnswer: (ok, i) => { if (instant) bumpDaily('comp'); if (ok) right++; else if (instant) addWrong({ kind: 'reading', q }); record && record(qi, i, ok); }
   })));
   wrap._score = () => right;
   return wrap;
@@ -493,10 +499,11 @@ Views.translate = async () => {
       try {
         const r = await postJSON('/api/grade', { type: 'translation', zh: q.zh, ref: q.ref, point: q.point, answer: ta.value });
         result.replaceChildren(gradeView(r, q.ref));
+        bumpDaily('trans');
         if (typeof r.score === 'number' && r.score < 3) addWrong({ kind: 'translation', q });
       } catch (e) { result.replaceChildren(el('div', { class: 'explain no' }, '批改失败：' + e.message)); }
     }
-    function showRef() { result.replaceChildren(el('div', { class: 'explain ok' }, el('b', {}, '参考译文：'), ' ' + q.ref)); }
+    function showRef() { bumpDaily('trans'); result.replaceChildren(el('div', { class: 'explain ok' }, el('b', {}, '参考译文：'), ' ' + q.ref)); }
   }
   return root;
 };

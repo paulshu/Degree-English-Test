@@ -110,6 +110,7 @@ function srsReview(word, quality) {
     c.ef = Math.max(1.3, c.ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
   }
   c.due = Date.now() + c.interval * DAY;
+  bumpDaily('vocab');
   Progress.save();
   return c.interval;
 }
@@ -167,6 +168,19 @@ function getToday() {
 function addStudySeconds(n) { getToday().seconds += n; Progress.save(); }
 function markTask(id, ok = true) {
   const t = getToday(); t.tasks[id] = ok; Progress.save();
+}
+// 任意练习自动计入当日打卡任务（单项练习也累加，达标即完成）
+const DAILY_TARGET = { vocab: 15, grammar: 10, comp: 4, trans: 2 };
+const DAILY_LABEL = { vocab: '背单词', grammar: '语法', comp: '完形/阅读', trans: '汉译英' };
+function dailyCount(id) { const t = getToday(); return (t.counts && t.counts[id]) || 0; }
+function bumpDaily(id) {
+  const t = getToday(); t.counts = t.counts || {};
+  t.counts[id] = (t.counts[id] || 0) + 1;
+  if (!t.tasks[id] && t.counts[id] >= (DAILY_TARGET[id] || 1)) {
+    t.tasks[id] = true;
+    if (typeof toast === 'function') toast('打卡：' + DAILY_LABEL[id] + ' 已完成 ✓');
+  }
+  Progress.save();
 }
 // 连续打卡天数（以今天或昨天为结尾向前数 done 的天数）
 function computeStreak() {
