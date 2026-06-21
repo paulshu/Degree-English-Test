@@ -139,6 +139,9 @@ label.fld{display:block; margin:15px 0 6px; font-weight:700; font-size:14px}
 .flash .word{font-size:46px; font-weight:800; display:inline-flex; align-items:center; gap:14px; letter-spacing:-.5px}
 .flash .pos{color:var(--muted); font-size:15px}
 .flash .mean{font-size:23px; color:var(--accent); font-weight:600; margin-top:4px}
+.rate-row{display:flex; gap:12px; justify-content:center; margin-top:18px; flex-wrap:wrap}
+.rate-row .btn{min-width:110px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 16px}
+.rate-row .btn .iv{font-size:11px; font-weight:600; opacity:.8}
 .speak{
   border:0; background:var(--accent-soft); color:var(--accent); font-size:18px;
   width:40px; height:40px; border-radius:50%; cursor:pointer; line-height:1; transition:.14s;

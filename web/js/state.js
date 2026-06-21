@@ -78,26 +78,58 @@ const Progress = {
   },
 };
 
-// ---------- Leitner 间隔重复 ----------
-const SRS_DAYS = [0, 1, 2, 4, 7, 15];   // box 1..5（box0=新词当天）
+// ---------- 间隔重复（SM-2 遗忘曲线，自适应难度系数 EF） ----------
 const DAY = 86400000;
+const OLD_BOX = [0, 1, 2, 4, 7, 15]; // 兼容旧 Leitner 卡迁移
 function srsCard(word) {
-  return Progress.data.vocab[word] || (Progress.data.vocab[word] = { box: 0, due: 0, seen: 0, wrong: 0 });
+  let c = Progress.data.vocab[word];
+  if (!c) { c = Progress.data.vocab[word] = { ef: 2.5, reps: 0, interval: 0, due: 0, seen: 0, lapses: 0 }; }
+  else if (c.ef === undefined) { // 旧卡迁移到 SM-2
+    c.ef = 2.5; c.reps = c.box > 0 ? c.box : 0; c.interval = OLD_BOX[c.box] || 0; c.lapses = c.wrong || 0;
+  }
+  return c;
 }
-function srsReview(word, known) {
-  const c = srsCard(word);
-  c.seen++;
-  if (known) c.box = Math.min(c.box + 1, SRS_DAYS.length - 1);
-  else { c.box = 1; c.wrong++; }
-  c.due = Date.now() + SRS_DAYS[c.box] * DAY;
+function cardInterval(c) { return c.interval !== undefined ? c.interval : (OLD_BOX[c.box] || 0); }
+// 计算某评分会得到的下次间隔（天），不改卡片，用于按钮预览
+function srsPeekInterval(word, quality) {
+  const c = Progress.data.vocab[word] || { ef: 2.5, reps: 0, interval: 0 };
+  if (quality < 3) return 0;
+  const reps = (c.reps || 0) + 1;
+  let iv = reps === 1 ? 1 : reps === 2 ? 3 : Math.round((c.interval || 1) * (c.ef || 2.5));
+  return Math.max(1, iv);
+}
+// quality: 1=不认识 3=模糊 5=认识
+function srsReview(word, quality) {
+  const c = srsCard(word); c.seen++;
+  if (quality < 3) {
+    c.reps = 0; c.interval = 0; c.lapses = (c.lapses || 0) + 1; // 遗忘→重新学习
+  } else {
+    c.reps++;
+    c.interval = c.reps === 1 ? 1 : c.reps === 2 ? 3 : Math.round(c.interval * c.ef);
+    c.interval = Math.max(1, c.interval);
+    c.ef = Math.max(1.3, c.ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
+  }
+  c.due = Date.now() + c.interval * DAY;
   Progress.save();
+  return c.interval;
 }
 function dueWords(vocab) {
   const now = Date.now();
-  return vocab.filter(w => { const c = Progress.data.vocab[w.word]; return c && c.box > 0 && c.due <= now; });
+  return vocab.filter(w => { const c = Progress.data.vocab[w.word]; return c && (c.seen || 0) > 0 && c.due <= now; });
 }
 function newWords(vocab, limit) {
   return vocab.filter(w => !Progress.data.vocab[w.word]).slice(0, limit);
+}
+// 未来 days 天内将到期的卡片数
+function dueForecast(vocab, days) {
+  const lim = Date.now() + days * DAY;
+  return vocab.filter(w => { const c = Progress.data.vocab[w.word]; return c && (c.seen || 0) > 0 && c.due > Date.now() && c.due <= lim; }).length;
+}
+function fmtInterval(d) {
+  if (d < 1) return '稍后';
+  if (d < 30) return d + ' 天';
+  if (d < 365) return Math.round(d / 30) + ' 个月';
+  return (d / 365).toFixed(1) + ' 年';
 }
 
 // ---------- 错题本 ----------

@@ -43,8 +43,8 @@ Views.overview = async () => {
   const root = el('div');
   const [vocab] = await Promise.all([cached('vocab', '/api/vocab')]);
   const v = Progress.data.vocab;
-  const mastered = Object.values(v).filter(c => c.box >= 4).length;
-  const learning = Object.values(v).filter(c => c.box > 0 && c.box < 4).length;
+  const mastered = Object.values(v).filter(c => cardInterval(c) >= 21).length;
+  const learning = Object.values(v).filter(c => (c.seen || 0) > 0 && cardInterval(c) < 21).length;
   const due = dueWords(vocab).length;
   const newToday = newWords(vocab, CONFIG.daily_new_words).length;
   const lastMock = [...Progress.data.history].reverse().find(h => h.type === 'mock');
@@ -157,31 +157,20 @@ function dailyHeader(title, onBack) {
 
 function runDailyVocab(panel, onExit) {
   const vocab = Cache.vocab || [];
-  const session = shuffle([...dueWords(vocab), ...newWords(vocab, CONFIG.daily_new_words)]);
+  const due = dueWords(vocab), fresh = newWords(vocab, CONFIG.daily_new_words);
+  const session = shuffle([...due, ...fresh]);
   if (!session.length) { markTask('vocab'); toast('今天没有待复习的单词，已完成'); return onExit(); }
-  let i = 0;
-  const stage = el('div', { class: 'card' });
-  const bar = el('span');
+  const host = el('div');
   panel.replaceChildren(dailyHeader('背单词', onExit),
-    el('p', { class: 'sub' }, `${session.length} 个 · 点击卡片显示释义`),
-    el('div', { class: 'progressbar' }, bar), stage);
-  render();
-  function render() {
-    if (i >= session.length) { markTask('vocab'); toast('背单词完成 ✓'); return onExit(); }
-    bar.style.width = (i / session.length * 100) + '%';
-    const w = session[i]; let flipped = false;
-    const spk = el('button', { class: 'speak', onclick: e => { e.stopPropagation(); speak(w.word); } }, '🔊');
-    const face = el('div', { class: 'flash' }, el('div', { class: 'word' }, w.word, spk), el('div', { class: 'pos' }, w.pos));
-    stage.replaceChildren(face); speak(w.word);
-    face.onclick = () => {
-      if (flipped) return; flipped = true;
-      face.append(el('div', { class: 'mean' }, w.meaning));
-      stage.append(el('div', { class: 'row', style: 'margin-top:16px;justify-content:center' },
-        el('button', { class: 'btn subtle', onclick: () => rate(false) }, '不认识'),
-        el('button', { class: 'btn', onclick: () => rate(true) }, '认识')));
-    };
-    function rate(k) { srsReview(w.word, k); i++; render(); }
-  }
+    el('p', { class: 'sub' }, `${session.length} 个（复习 ${due.length} · 新词 ${fresh.length}）· 1不认识 2模糊 3认识`), host);
+  flashcardSession(host, session, () => { markTask('vocab'); toast('背单词完成 ✓'); setTimeout(onExit, 600); });
+  panel.tabIndex = 0;
+  panel.onkeydown = e => {
+    if (e.key === ' ') { e.preventDefault(); host._flip && host._flip(); }
+    else if (e.key === '1') host._rate && host._rate(1);
+    else if (e.key === '2') host._rate && host._rate(3);
+    else if (e.key === '3') host._rate && host._rate(5);
+  };
 }
 
 function runDailyMCQ(panel, n, onExit, title) {
@@ -248,60 +237,81 @@ async function runDailyTrans(panel, n, onExit) {
 }
 
 /* ============ 背单词 ============ */
+// 共享单词卡会话：队列式，「不认识」当次稍后重现，按 SM-2 安排下次复习。
+// host 上挂 _flip/_rate 供键盘调用。返回结束统计交给 onDone。
+function flashcardSession(host, words, onDone) {
+  const total = words.length;
+  let graduated = 0;
+  const queue = words.slice();
+  const bar = el('span');
+  const stage = el('div', { class: 'card' });
+  host.replaceChildren(el('div', { class: 'progressbar' }, bar), stage);
+  render();
+  function render() {
+    if (!queue.length) {
+      bar.style.width = '100%';
+      stage.replaceChildren(el('div', { class: 'empty' },
+        el('div', { style: 'font-size:34px' }, '✅'),
+        el('p', {}, `本组 ${total} 个单词已全部记住！`)));
+      host._flip = host._rate = null;
+      onDone && onDone(total);
+      return;
+    }
+    bar.style.width = (graduated / total * 100) + '%';
+    const w = queue[0];
+    let flipped = false;
+    const spk = el('button', { class: 'speak', title: '朗读', onclick: e => { e.stopPropagation(); speak(w.word); } }, '🔊');
+    const face = el('div', { class: 'flash' }, el('div', { class: 'word' }, w.word, spk), el('div', { class: 'pos' }, w.pos));
+    stage.replaceChildren(face);
+    speak(w.word);
+    host._flip = reveal;
+    host._rate = null;
+    face.onclick = reveal;
+    function reveal() {
+      if (flipped) return; flipped = true;
+      host._rate = rate;
+      face.append(el('div', { class: 'mean' }, w.meaning));
+      const mk = (label, q, cls) => el('button', { class: 'btn ' + cls, onclick: () => rate(q) },
+        label, el('small', { class: 'iv' }, q < 3 ? '稍后重现' : '+' + fmtInterval(srsPeekInterval(w.word, q))));
+      stage.append(el('div', { class: 'rate-row' }, mk('不认识', 1, 'subtle'), mk('模糊', 3, 'ghost'), mk('认识', 5, '')));
+    }
+    function rate(q) {
+      srsReview(w.word, q);
+      queue.shift();
+      if (q < 3) queue.splice(Math.min(queue.length, 5), 0, w); // 当次稍后重现
+      else graduated++;
+      render();
+    }
+  }
+}
+
 Views.vocab = async () => {
   const root = el('div');
   const vocab = await cached('vocab', '/api/vocab');
-  const session = shuffle([...dueWords(vocab), ...newWords(vocab, CONFIG.daily_new_words)]);
+  const due = dueWords(vocab);
+  const fresh = newWords(vocab, CONFIG.daily_new_words);
+  const session = shuffle([...due, ...fresh]);
+  root.append(el('h1', {}, '背单词'));
   if (!session.length) {
-    root.append(el('h1', {}, '背单词'),
-      el('div', { class: 'empty' }, '🎉 今天的单词都复习完了！明天再来吧。'));
+    root.append(el('div', { class: 'empty' },
+      el('div', { style: 'font-size:34px' }, '🎉'),
+      el('p', {}, '今天到期的单词都复习完了！'),
+      el('p', { class: 'hint' }, `未来 7 天还有 ${dueForecast(vocab, 7)} 个词将到期复习。`)));
     return root;
   }
-  let i = 0, known = 0;
-  const bar = el('span');
-  const stage = el('div', { class: 'card' });
-  root.append(el('h1', {}, '背单词'),
-    el('p', { class: 'sub' }, `本次 ${session.length} 个 · 点击卡片显示释义 · 空格翻面 / 1不认识 2认识 / P 重读`),
-    el('div', { class: 'progressbar' }, bar), stage);
-  function render() {
-    if (i >= session.length) {
-      stage.className = 'card';
-      stage.replaceChildren(el('div', { class: 'empty' },
-        el('div', { style: 'font-size:34px' }, '✅'),
-        el('p', {}, `完成 ${session.length} 个，认识 ${known} 个。`),
-        el('button', { class: 'btn', onclick: () => go('vocab') }, '再来一组')));
-      bar.style.width = '100%';
-      return;
-    }
-    bar.style.width = (i / session.length * 100) + '%';
-    const w = session[i];
-    let flipped = false;
-    const spk = el('button', {
-      class: 'speak', title: '朗读', onclick: (e) => { e.stopPropagation(); speak(w.word); }
-    }, '🔊');
-    const face = el('div', { class: 'flash' },
-      el('div', { class: 'word' }, w.word, spk), el('div', { class: 'pos' }, w.pos));
-    stage.replaceChildren(face);
-    speak(w.word); // 出词即朗读
-    face.onclick = () => {
-      if (flipped) return; flipped = true;
-      face.append(el('div', { class: 'mean' }, w.meaning));
-      stage.append(el('div', { class: 'row', style: 'margin-top:16px;justify-content:center' },
-        el('button', { class: 'btn subtle', onclick: () => rate(false) }, '不认识 (1)'),
-        el('button', { class: 'btn', onclick: () => rate(true) }, '认识 (2)')));
-    };
-    stage._rate = rate; stage._flip = () => face.onclick();
-    function rate(k) { srsReview(w.word, k); if (k) known++; i++; render(); }
-  }
-  // 键盘：空格翻面，1/2 评分
+  const host = el('div');
+  root.append(
+    el('p', { class: 'sub' }, `本次 ${session.length} 个（复习 ${due.length} · 新词 ${fresh.length}）· 空格翻面 / 1不认识 2模糊 3认识 / P 重读`),
+    host);
+  flashcardSession(host, session, () => { });
   root.tabIndex = 0;
   root.addEventListener('keydown', e => {
-    if (e.key === ' ') { e.preventDefault(); stage._flip && stage._flip(); }
-    if (e.key === '1') stage._rate && stage._rate(false);
-    if (e.key === '2') stage._rate && stage._rate(true);
-    if (e.key === 'p' || e.key === 'P') { const w = session[i]; w && speak(w.word); }
+    if (e.key === ' ') { e.preventDefault(); host._flip && host._flip(); }
+    else if (e.key === '1') host._rate && host._rate(1);
+    else if (e.key === '2') host._rate && host._rate(3);
+    else if (e.key === '3') host._rate && host._rate(5);
+    else if (e.key === 'p' || e.key === 'P') { const w = session[0]; w && speak(w.word); }
   });
-  render();
   setTimeout(() => root.focus(), 0);
   return root;
 };
