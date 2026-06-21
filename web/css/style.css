@@ -176,3 +176,15 @@ table.brk td:last-child{text-align:right; font-weight:800}
 @keyframes sp{to{transform:rotate(360deg)}}
 .timer{font-variant-numeric:tabular-nums; font-weight:800}
 .timer.low{color:var(--bad)}
+
+/* ---------- 登录 ---------- */
+.auth-wrap{max-width:420px; margin:8vh auto 0; padding:0 20px; text-align:center}
+.auth-logo{font-size:22px; font-weight:800; margin-bottom:22px; display:inline-flex; align-items:center; gap:10px}
+.auth-logo::before{content:""; width:13px; height:13px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent-2)); box-shadow:0 0 0 5px var(--accent-soft)}
+.auth-card{text-align:left; padding:26px}
+.auth-card input{margin-top:2px}
+.auth-switch{margin-top:16px; text-align:center; color:var(--muted); font-size:14px}
+.auth-switch a{color:var(--accent); font-weight:700; cursor:pointer; margin-left:4px}
+.user-chip{margin-left:16px; padding-left:16px; border-left:1px solid var(--line); color:var(--ink); font-weight:700; font-size:13px}
+.logout{margin-left:9px; border:0; background:#eef1f7; color:var(--muted); border-radius:8px; padding:4px 11px; cursor:pointer; font-weight:700; font-size:12px}
+.logout:hover{background:var(--bad-soft); color:var(--bad)}

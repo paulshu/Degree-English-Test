@@ -8,11 +8,15 @@ let current = 'overview';
 
 function renderNav() {
   const nav = $('#nav');
-  nav.replaceChildren(...ROUTES.map(([id, label]) =>
+  if (!ME) { nav.replaceChildren(); $('#countdown').textContent = ''; return; }
+  const routes = ME.role === 'admin' ? [...ROUTES, ['admin', '管理']] : ROUTES;
+  nav.replaceChildren(...routes.map(([id, label]) =>
     el('button', { class: id === current ? 'active' : '', onclick: () => go(id) },
       label + (id === 'review' && Progress.data.wrong.length ? ` (${Progress.data.wrong.length})` : ''))));
-  const d = daysLeft();
-  $('#countdown').innerHTML = `距考试 <b>${d}</b> 天`;
+  $('#countdown').replaceChildren(
+    el('span', {}, '距考试 '), el('b', {}, String(daysLeft())), el('span', {}, ' 天'),
+    el('span', { class: 'user-chip' }, ME.name,
+      el('button', { class: 'logout', title: '退出', onclick: doLogout }, '退出')));
 }
 
 async function go(route) {
@@ -30,13 +34,23 @@ async function go(route) {
   }
 }
 
-async function loadConfig() {
-  try { CONFIG = await getJSON('/api/config'); } catch { }
-}
+async function loadConfig() { try { CONFIG = await getJSON('/api/config'); } catch { } }
 
-async function init() {
+async function doLogout() { await authLogout(); location.reload(); }
+
+async function enterApp() {
   await Promise.all([Progress.load(), loadConfig()]);
   renderNav();
   go('overview');
+}
+
+async function showLogin() {
+  $('#nav').replaceChildren(); $('#countdown').textContent = '';
+  $('#view').replaceChildren(await Views.login());
+}
+
+async function init() {
+  await authMe();
+  if (ME) enterApp(); else showLogin();
 }
 init();

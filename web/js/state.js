@@ -56,7 +56,14 @@ async function postJSON(url, body) {
   return data;
 }
 
-// ---------- 进度（本地 + 后端持久化） ----------
+// ---------- 认证 ----------
+let ME = null; // {name, username, role}
+async function authMe() { const r = await getJSON('/api/auth/me').catch(() => ({})); ME = r && r.username ? r : null; return ME; }
+async function authLogin(username, password) { ME = await postJSON('/api/auth/login', { username, password }); return ME; }
+async function authRegister(username, name, password) { ME = await postJSON('/api/auth/register', { username, name, password }); return ME; }
+async function authLogout() { await postJSON('/api/auth/logout', {}).catch(() => {}); ME = null; }
+
+// ---------- 进度（本地 + 后端持久化，按用户隔离） ----------
 const Progress = {
   data: { vocab: {}, wrong: [], history: [], daily: {}, examDate: EXAM_DATE },
   async load() {

@@ -312,11 +312,60 @@ Views.drill = async () => {
   root.append(el('h1', {}, '分项刷题'), el('p', { class: 'sub' }, '选择题型，即时判分并显示解析'));
   root.append(el('div', { class: 'grid cards' },
     tileFn('🔤', '词汇与语法', '单选题', () => drillGrammar(root)),
-    tileFn('🧩', '完形填空', '三选一', () => drillCloze(root)),
+    tileFn('🧩', '完形填空', '多选一', () => drillCloze(root)),
     tileFn('📖', '阅读理解', '篇章理解', () => drillReading(root)),
+    tileFn('🤖', 'AI 出题', '按考点生成新题（弱项强化）', () => drillGenerate(root)),
   ));
   return root;
 };
+
+function mostCommon(arr) {
+  const c = {}; let best = arr[0], bn = 0;
+  arr.forEach(x => { c[x] = (c[x] || 0) + 1; if (c[x] > bn) { bn = c[x]; best = x; } });
+  return best;
+}
+async function drillGenerate(root) {
+  const tags = Progress.data.wrong.filter(w => w.kind === 'grammar' && w.q.tag).map(w => w.q.tag.replace(/^AI生成 · /, ''));
+  const suggest = tags.length ? mostCommon(tags) : '虚拟语气';
+  const input = el('input', { type: 'text', value: suggest, placeholder: '考点，如 虚拟语气 / 非谓语动词 / 定语从句' });
+  const nSel = el('select', {}, ...[5, 8, 10].map(n => el('option', { value: n }, n + ' 题')));
+  const box = el('div');
+  root.replaceChildren(el('div', { class: 'row' }, el('h1', {}, 'AI 出题'), el('span', { class: 'spacer' }),
+    el('button', { class: 'btn subtle', onclick: () => go('drill') }, '返回')),
+    el('p', { class: 'sub' }, '根据考点用 DeepSeek 生成考试风格的语法题，做错自动进错题本'),
+    el('div', { class: 'card' }, el('label', { class: 'fld' }, '考点'), input,
+      el('div', { class: 'row', style: 'margin-top:12px' }, nSel,
+        el('button', { class: 'btn', onclick: gen }, '生成练习'))),
+    box);
+  async function gen() {
+    if (!input.value.trim()) return toast('填个考点');
+    if (!CONFIG.api_key) return toast('需管理员先在「设置」配置 DeepSeek');
+    box.replaceChildren(el('div', { class: 'explain' }, el('span', { class: 'spin' }), ' AI 出题中（约十几秒）…'));
+    try {
+      const r = await postJSON('/api/generate', { topic: input.value.trim(), n: parseInt(nSel.value) });
+      if (!r.questions || !r.questions.length) return box.replaceChildren(el('div', { class: 'explain no' }, '生成失败，换个考点再试'));
+      runGenQuiz(box, r.questions);
+    } catch (e) { box.replaceChildren(el('div', { class: 'explain no' }, '出题失败：' + e.message)); }
+  }
+}
+function runGenQuiz(box, pool) {
+  let i = 0, right = 0;
+  const head = el('p', { class: 'sub' }), area = el('div');
+  box.replaceChildren(head, area);
+  next();
+  function next() {
+    if (i >= pool.length) { area.replaceChildren(doneCard(right, pool.length, () => { i = 0; right = 0; next(); })); return; }
+    head.textContent = `第 ${i + 1} / ${pool.length} 题 · 正确 ${right}`;
+    const q = pool[i];
+    area.replaceChildren(mcqCard(q, {
+      onAnswer: ok => {
+        if (ok) right++; else addWrong({ kind: 'grammar', q });
+        area.append(el('div', { class: 'row', style: 'margin-top:12px' },
+          el('button', { class: 'btn', onclick: () => { i++; next(); } }, i + 1 >= pool.length ? '完成 ✓' : '下一题 →')));
+      }
+    }));
+  }
+}
 function tileFn(ico, h, p, fn) {
   return el('div', { class: 'card click tile', onclick: fn },
     el('div', { class: 'tile-ico' }, ico), el('h3', {}, h), el('p', {}, p));
@@ -540,6 +589,83 @@ Views.review = async () => {
 };
 function kindLabel(k) { return { grammar: '语法', reading: '阅读', cloze: '完形' }[k] || k; }
 
+/* ============ 登录 / 注册 ============ */
+Views.login = async () => {
+  const root = el('div', { class: 'auth-wrap' });
+  let mode = 'login';
+  const card = el('div', { class: 'card auth-card' });
+  root.append(el('div', { class: 'auth-logo' }, '深大学位英语 · 备考'), card);
+  render();
+  function render() {
+    const uname = el('input', { type: 'text', placeholder: '用户名（字母/数字/下划线）', autofocus: 'true' });
+    const name = el('input', { type: 'text', placeholder: '你的姓名' });
+    const pw = el('input', { type: 'password', placeholder: '密码（至少 4 位）' });
+    const msg = el('div', { class: 'hint', style: 'color:var(--bad);min-height:18px' });
+    const submit = async () => {
+      try {
+        if (mode === 'login') await authLogin(uname.value.trim(), pw.value);
+        else await authRegister(uname.value.trim(), name.value.trim(), pw.value);
+        enterApp();
+      } catch (e) { msg.textContent = e.message; }
+    };
+    const onEnter = e => { if (e.key === 'Enter') submit(); };
+    [uname, name, pw].forEach(i => i.addEventListener('keydown', onEnter));
+    card.replaceChildren(
+      el('h2', { style: 'margin:2px 0 16px' }, mode === 'login' ? '登录' : '注册新账号'),
+      el('label', { class: 'fld' }, '用户名'), uname,
+      ...(mode === 'register' ? [el('label', { class: 'fld' }, '姓名'), name] : []),
+      el('label', { class: 'fld' }, '密码'), pw, msg,
+      el('button', { class: 'btn', style: 'width:100%;margin-top:8px', onclick: submit }, mode === 'login' ? '登录' : '注册并进入'),
+      el('div', { class: 'auth-switch' },
+        mode === 'login' ? '还没有账号？' : '已有账号？',
+        el('a', { onclick: () => { mode = mode === 'login' ? 'register' : 'login'; render(); } },
+          mode === 'login' ? '去注册' : '去登录')));
+    setTimeout(() => uname.focus(), 0);
+  }
+  return root;
+};
+
+/* ============ 用户管理（admin） ============ */
+Views.admin = async () => {
+  const root = el('div');
+  root.append(el('h1', {}, '用户管理'), el('p', { class: 'sub' }, '创建/重置/删除账号 · 仅管理员可见'));
+  const listBox = el('div');
+  // 新建用户
+  const nu = el('input', { type: 'text', placeholder: '用户名' });
+  const nn = el('input', { type: 'text', placeholder: '姓名' });
+  const np = el('input', { type: 'password', placeholder: '初始密码' });
+  root.append(el('div', { class: 'card' }, el('h2', { style: 'margin-top:0' }, '新建账号'),
+    el('div', { class: 'row' }, nu, nn, np,
+      el('button', {
+        class: 'btn', onclick: async () => {
+          try { await postJSON('/api/admin/create', { username: nu.value.trim(), name: nn.value.trim(), password: np.value }); toast('已创建'); nu.value = nn.value = np.value = ''; load(); }
+          catch (e) { toast(e.message); }
+        }
+      }, '创建'))),
+    el('h2', {}, '全部账号'), listBox);
+  await load();
+  async function load() {
+    const users = await getJSON('/api/admin/users');
+    listBox.replaceChildren(...users.map(u => el('div', { class: 'card', style: 'margin:8px 0;padding:13px 16px' },
+      el('div', { class: 'row' },
+        el('b', {}, u.name), el('span', { class: 'pill' + (u.role === 'admin' ? ' tag' : '') }, u.role === 'admin' ? '管理员' : '学员'),
+        el('span', { class: 'hint' }, '@' + u.username), el('span', { class: 'spacer' }),
+        el('button', {
+          class: 'btn subtle', onclick: async () => {
+            const np = prompt('设置「' + u.name + '」的新密码（至少4位）'); if (!np) return;
+            try { await postJSON('/api/admin/reset', { username: u.username, password: np }); toast('密码已重置'); } catch (e) { toast(e.message); }
+          }
+        }, '重置密码'),
+        u.username === 'admin' ? null : el('button', {
+          class: 'btn subtle', onclick: async () => {
+            if (!confirm('删除账号 ' + u.name + '？其学习进度也会删除')) return;
+            try { await postJSON('/api/admin/delete', { username: u.username }); toast('已删除'); load(); } catch (e) { toast(e.message); }
+          }
+        }, '删除')))));
+  }
+  return root;
+};
+
 /* ============ 全真模拟考 ============ */
 function examMCQ(q, onPick) {
   const wrap = el('div', { class: 'card', style: 'margin:10px 0' });
@@ -553,14 +679,13 @@ function examMCQ(q, onPick) {
 Views.exam = async () => {
   const root = el('div');
   const exams = await cached('exams', '/api/exams');
-  const ex = exams[0];
   root.append(el('h1', {}, '全真模拟考'),
-    el('p', { class: 'sub' }, `${ex.name} · 限时 ${ex.duration_min} 分钟 · 满分 100`),
-    el('div', { class: 'card' },
-      el('p', {}, '题型与配分：词汇语法 20 + 完形 20 + 阅读 20 + 汉译英 20 + 写作 20。'),
-      el('p', { class: 'hint' }, '客观题自动判分，汉译英与写作由 AI 评分（需已配置 DeepSeek）。'),
-      el('div', { class: 'row', style: 'margin-top:12px' },
-        el('button', { class: 'btn', onclick: () => start(root, ex) }, '开始考试 ▶'))));
+    el('p', { class: 'sub' }, '题型与配分：词汇语法 20 + 完形 20 + 阅读 20 + 汉译英 20 + 写作 20 · 限时 100 分钟'),
+    el('div', { class: 'grid cards' },
+      ...exams.map((ex, i) => el('div', { class: 'card click tile', onclick: () => start(root, ex) },
+        el('div', { class: 'tile-ico' }, i === 0 ? '⭐' : '📄'),
+        el('h3', {}, ex.name), el('p', {}, i === 0 ? '官方样卷（标准）' : '题库随机组卷'),
+        el('div', { class: 'row', style: 'margin-top:10px' }, el('span', { class: 'pill tag' }, '开始考试 ▶'))))));
   return root;
 };
 function start(root, ex) {
@@ -610,7 +735,7 @@ function start(root, ex) {
     // 客观题判分
     let gN = 0; ex.grammar.forEach((q, i) => { if (ans.grammar[i] === answerIndex(q.answer)) gN++; });
     let cN = 0; ex.cloze.items.forEach(it => { if (ans.cloze[it.n] === answerIndex(it.answer)) cN++; });
-    let rN = 0; ex.reading.forEach((p, pi) => p.questions.forEach((q, qi) => { if (ans.reading[pi][qi] === answerIndex(q.answer)) rN++; }));
+    let rN = 0, rTotal = 0; ex.reading.forEach((p, pi) => p.questions.forEach((q, qi) => { rTotal++; if (ans.reading[pi][qi] === answerIndex(q.answer)) rN++; }));
     const gradeBox = el('div', { class: 'explain' }, el('span', { class: 'spin' }), ' AI 正在批改主观题…');
     root.replaceChildren(el('h1', {}, '成绩单'), gradeBox);
     // 主观题 AI 评分（并行）
@@ -625,14 +750,17 @@ function start(root, ex) {
         detail = { tr, wr };
       } catch (e) { toast('主观题批改失败：' + e.message); }
     } else { toast('未配置 DeepSeek，主观题按 0 分计'); }
-    const gScore = gN, czScore = cN, rScore = rN * 2.5;
+    // 各部分按满分 20 归一化，兼容随机组卷的不同题量
+    const gScore = ex.grammar.length ? gN / ex.grammar.length * 20 : 0;
+    const czScore = ex.cloze.items.length ? cN / ex.cloze.items.length * 20 : 0;
+    const rScore = rTotal ? rN / rTotal * 20 : 0;
     const total = gScore + czScore + rScore + tScore + wScore;
     Progress.data.history.push({ type: 'mock', ts: Date.now(), score: Math.round(total), exam: ex.name });
     Progress.save();
     root.replaceChildren(el('h1', {}, '成绩单'),
       el('div', { class: 'card' },
         el('div', { class: 'row' }, el('span', { class: 'score-big ' + (total >= 60 ? 'pass' : 'fail') }, Math.round(total)), el('span', { class: 'k' }, ' / 100')),
-        brkTable([['词汇与语法', `${gScore} / 20`], ['完形填空', `${czScore} / 20`], ['阅读理解', `${rScore} / 20`],
+        brkTable([['词汇与语法', `${gScore.toFixed(1)} / 20`], ['完形填空', `${czScore.toFixed(1)} / 20`], ['阅读理解', `${rScore.toFixed(1)} / 20`],
         ['句子汉译英', `${tScore.toFixed(1)} / 20`], ['短文写作', `${wScore} / 20`]]),
         el('div', { class: 'row', style: 'margin-top:12px' },
           el('button', { class: 'btn', onclick: () => go('exam') }, '再考一次'),

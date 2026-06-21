@@ -1,6 +1,8 @@
 # 密钥与个人数据（切勿公开）
 data/config.json
 data/progress.json
+data/users.json
+data/progress/
 
 # 原始参考资料（第三方版权，不公开）
 参考英语资料/
