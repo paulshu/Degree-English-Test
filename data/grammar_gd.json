@@ -351,19 +351,6 @@
   "source": "广东真题2020"
  },
  {
-  "stem": "They have arrived at lunchtime but their flight was delayed.",
-  "options": [
-   "will",
-   "can",
-   "must",
-   "should 41.—Where are the children?The dinner's going to be completely ruined. —I wish they always late. A.weren't B.hadn't been C.wouldn't be D.wouldn't have been"
-  ],
-  "answer": "D",
-  "explanation": "",
-  "tag": "广东真题",
-  "source": "广东真题2020"
- },
- {
   "stem": "Knowledge and learning are important if we want to be successful,but they may also our thinking.",
   "options": [
    "direct",
@@ -437,19 +424,6 @@
    "scrape"
   ],
   "answer": "A",
-  "explanation": "",
-  "tag": "广东真题",
-  "source": "广东真题2020"
- },
- {
-  "stem": "Those successful deaf dancers think that dancing is an activity sight matters more than hearing.",
-  "options": [
-   "when",
-   "whose",
-   "which",
-   "where 49. ,I can see that those terrible events shaped me into the person I am today. A.Having looked back B.Looking back C.Looked back D.To be looking back"
-  ],
-  "answer": "D",
   "explanation": "",
   "tag": "广东真题",
   "source": "广东真题2020"
@@ -988,19 +962,6 @@
   "source": "广东真题2022-B"
  },
  {
-  "stem": "She made a lot of delicious food her friends to come.",
-  "options": [
-   "waited",
-   "awaited",
-   "is waiting D,is awaiting 34.These 14th century works of art is ,unique and irreplaceable. A.valueless B.priceless C.inexpensive",
-   "useless"
-  ],
-  "answer": "B",
-  "explanation": "",
-  "tag": "广东真题",
-  "source": "广东真题2022-B"
- },
- {
   "stem": "Ifyou want to become a pianist,you need to have a piano teacher.",
   "options": [
    "component",
@@ -1454,5 +1415,18 @@
   "explanation": "",
   "tag": "广东真题",
   "source": "广东真题2023"
+ },
+ {
+  "stem": "Your understanding of the theory is satisfactory. You must read more after class.",
+  "options": [
+   "far from",
+   "up to",
+   "along with",
+   "so far"
+  ],
+  "answer": "A",
+  "explanation": "",
+  "tag": "广东真题",
+  "source": "广东真题2017"
  }
 ]

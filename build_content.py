@@ -5,6 +5,7 @@
 """
 import json
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -285,13 +286,18 @@ def _pdf_text(path):
 
 
 def _answer_map(t):
-    """从「参考答案」之后解析 题号->字母。"""
-    am = re.search(r"参考答案", t)
-    ans = {}
+    """解析 题号->答案字母。兼容两种格式，取命中更多者：
+    1) 逐题「N.【参考答案】X」（扫描 OCR 版，容忍空格）
+    2) 「参考答案」标题后的紧凑键「11.B 12.C …」（文字版 PDF）"""
+    a1 = {}
+    for m in re.finditer(r"(\d{1,3})\s*[.．、)]\s*[【\[]?\s*参\s*考\s*答\s*案\s*[】\]]?\s*[:：]?\s*([A-D])", t):
+        a1.setdefault(int(m.group(1)), m.group(2))
+    a2 = {}
+    am = re.search(r"参\s*考\s*答\s*案", t)
     if am:
         for m in re.finditer(r"\b(\d{1,2})\.\s*([A-D])\b", t[am.start():]):
-            ans.setdefault(int(m.group(1)), m.group(2))
-    return ans
+            a2.setdefault(int(m.group(1)), m.group(2))
+    return a1 if len(a1) >= len(a2) else a2
 
 
 def _parse_mcqs(body, ans):
@@ -309,7 +315,9 @@ def _parse_mcqs(body, ans):
             continue
         stem = re.sub(r"\s+", " ", blk[:om.start()]).strip()
         opts = [re.sub(r"\s+", " ", g).strip().rstrip(".") for g in om.groups()]
-        if len(stem) > 5 and all(opts) and len(opts) == 4:
+        # 质量护栏：选项里若混入内嵌选项标记(如 "B. ")或题号(如 "37. ")，说明题块粘连，丢弃
+        merged = any(re.search(r"(^|\s)[A-D]\.\s", o) or re.search(r"\s\d{1,2}\.\s+[A-Za-z]", o) for o in opts)
+        if len(stem) > 5 and all(opts) and len(opts) == 4 and not merged and max(len(o) for o in opts) < 120:
             out.append({"stem": stem, "options": opts, "answer": ans[num], "_num": num})
     return out
 
@@ -355,8 +363,8 @@ SCANNED = [
 
 def _tess_has_chinese():
     try:
-        out = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=10).stdout
-        return "chi_sim" in out
+        r = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=10)
+        return "chi_sim" in (r.stdout + r.stderr)  # 列表通常输出到 stderr
     except Exception:
         return False
 

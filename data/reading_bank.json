@@ -303,16 +303,6 @@
     "answer": "C"
    },
    {
-    "stem": "Which of the following statements is true?",
-    "options": [
-     "Farmers in the future will depend totally on computers",
-     "Both computers and robots have been in use on today's farms",
-     "Farmers mainly use machines on their farms at present",
-     "Students at agricultural colleges must take computer classes because they can do nothing without the help of computers on today's farms"
-    ],
-    "answer": "C"
-   },
-   {
     "stem": "According to the engineers, will be done by robots in the near future.",
     "options": [
      "most of the farm work",
@@ -1342,5 +1332,41 @@
    }
   ],
   "source": "广东真题2023"
+ },
+ {
+  "passage": "A new record for the oldest woman to run a marathon has been set, but it may not stand for more than a year. Harriette Thompson, 92, said that she hasn’t ruled out running the Rock ‘n’ Roll Marathon in San Diego again next year. Harriette finished in 7 hours, 24 mi- nutes, 36 seconds, the BBC reports, coming close to the over-90 record of 7 hours, 7 mi- nutes, and 42 seconds she set in 2014, despite having a very difficult year between mara- thons. “I couldn’t train very well because my husband was very ill and I had to be with him for some time, and then when he died in January I had some treatments on my leg,” Thomp- son, who was in her 70s when she ran her first marathon, tells the AP. “I was just really thrilled that I could finish today.” At 92 years and 65 days old, Thompson is 46 days older than Gladys Burrill was when Burrill finished the 2010 Honolulu Marathon. “I can’t believe I made it,” Thompson tells the Charlotte Observer. “I was really tired at one point. Around Mile 21, I was going up a hill and it was like a mountain, and I was thinking, ‘This is sort of crazy at my age. I can’t do it.’ But then I felt better coming down the hill. And my son Brenny kept feeding me all these wonderful carbohydrates (HR 2K 14 4 4) that kept me going.” Thompson—whose parents, three brothers, and husband all died of cancer 一 tells the Observer that the San Diego mara- thon’s fundraising for the Leukemia (白血病 ) Society is what inspired her to run and may e- ven bring her back again next year.",
+  "questions": [
+   {
+    "stem": "What does Thompson say about the San Diego marathon next year?",
+    "options": [
+     "She may not be able to be there",
+     "She hasn’t thought about it",
+     "She is sure to take part in it",
+     "She is likely to run again"
+    ],
+    "answer": "D"
+   },
+   {
+    "stem": "When did Thompson set her first over-90 marathon record?",
+    "options": [
+     "In 2010",
+     "In 2012",
+     "In 2014",
+     "In 2016"
+    ],
+    "answer": "C"
+   },
+   {
+    "stem": "What did Thompson mainly do in that difficult year?",
+    "options": [
+     "She took care of her husband",
+     "She hurt her leg and had to rest",
+     "She received some new training",
+     "She traveled around with her family"
+    ],
+    "answer": "A"
+   }
+  ],
+  "source": "广东真题2017"
  }
 ]
