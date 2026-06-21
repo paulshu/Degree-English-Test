@@ -314,53 +314,88 @@ def _parse_mcqs(body, ans):
     return out
 
 
+def _extract_exam(t, src, reading, grammar, seen_r, seen_g):
+    """从单套试卷文本中抽阅读 + 词汇语法，依赖『参考答案 / Reading Comprehension /
+    Vocabulary and Structure / Passage』等锚点（文字版与 OCR 版通用）。"""
+    ans = _answer_map(t)
+    if not ans:
+        return
+    s = re.search(r"Reading Comprehension", t)
+    e = re.search(r"Vocabulary and Structure", t)
+    if s and e:
+        parts = re.split(r"Passage\s+(One|Two|Three|Four|Five)\b", t[s.end():e.start()])
+        for i in range(1, len(parts), 2):
+            body = parts[i + 1]
+            qs = _parse_mcqs(body, ans)
+            if not qs:
+                continue
+            first = body.find(str(qs[0]["_num"]) + ".")
+            passage = re.sub(r"\s*\n\s*", " ", body[:first].strip()) if first > 0 else ""
+            for q in qs:
+                q.pop("_num", None)
+            if len(passage) > 80 and len(qs) >= 3 and passage[:40] not in seen_r:
+                seen_r.add(passage[:40])
+                reading.append({"passage": passage, "questions": qs, "source": src})
+    vs = re.search(r"Vocabulary and Structure", t)
+    ve = re.search(r"Cloze Test|Part\s+IV", t)
+    if vs and ve and ve.start() > vs.end():
+        for q in _parse_mcqs(t[vs.end():ve.start()], ans):
+            q.pop("_num", None)
+            key = re.sub(r"\s+", "", q["stem"]).lower()[:50]
+            if key not in seen_g:
+                seen_g.add(key)
+                grammar.append({**q, "explanation": "", "tag": "广东真题", "source": src})
+
+
+# 扫描版 PDF：需安装中文识别包后（brew install tesseract-lang）才能恢复「参考答案」锚点
+SCANNED = [
+    ("广东真题2017", GD_DIR / "【历年真题】2017年广东学位英语水平考试真题和答案（带解析）.pdf"),
+]
+
+
+def _tess_has_chinese():
+    try:
+        out = subprocess.run(["tesseract", "--list-langs"], capture_output=True, text=True, timeout=10).stdout
+        return "chi_sim" in out
+    except Exception:
+        return False
+
+
+def _ocr_pdf(path, cache_key):
+    """OCR 整本 PDF（eng+chi_sim），结果缓存到 data/ocr_cache/。"""
+    cache = DATA / "ocr_cache" / f"{cache_key}.txt"
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    if cache.exists():
+        return cache.read_text("utf-8")
+    from pdf2image import convert_from_path
+    import pytesseract
+    imgs = convert_from_path(str(path), dpi=200)
+    txt = "\n".join(pytesseract.image_to_string(im, lang="eng+chi_sim") for im in imgs)
+    cache.write_text(txt, "utf-8")
+    return txt
+
+
 def build_pdf_banks():
     reading, grammar, seen_r, seen_g = [], [], set(), set()
-    if not GD_DIR.exists():
-        print("未找到广东真题目录，跳过")
-        return
-    for fp in sorted(GD_DIR.glob("广东省学位英语真题*.pdf")):
-        year = re.search(r"\[(.*?)\]", fp.name)
-        year = year.group(1) if year else fp.stem
-        src = f"广东真题{year}"
-        try:
-            t = _pdf_text(fp)
-        except Exception as e:
-            print("跳过", fp.name, e)
-            continue
-        ans = _answer_map(t)
-        if not ans:
-            continue
-        # 阅读
-        s = re.search(r"Reading Comprehension", t)
-        e = re.search(r"Vocabulary and Structure", t)
-        if s and e:
-            region = t[s.end():e.start()]
-            parts = re.split(r"Passage\s+(One|Two|Three|Four|Five)\b", region)
-            for i in range(1, len(parts), 2):
-                body = parts[i + 1]
-                qs = _parse_mcqs(body, ans)
-                if not qs:
-                    continue
-                first = body.find(str(qs[0]["_num"]) + ".")
-                passage = re.sub(r"\s*\n\s*", " ", body[:first].strip()) if first > 0 else ""
-                for q in qs:
-                    q.pop("_num", None)
-                if len(passage) > 80 and len(qs) >= 3:
-                    key = passage[:40]
-                    if key not in seen_r:
-                        seen_r.add(key)
-                        reading.append({"passage": passage, "questions": qs, "source": src})
-        # 词汇与语法（Vocabulary and Structure 到 Cloze）
-        vs = re.search(r"Vocabulary and Structure", t)
-        ve = re.search(r"Cloze Test|Part\s+IV", t)
-        if vs and ve and ve.start() > vs.end():
-            for q in _parse_mcqs(t[vs.end():ve.start()], ans):
-                q.pop("_num", None)
-                key = re.sub(r"\s+", "", q["stem"]).lower()[:50]
-                if key not in seen_g:
-                    seen_g.add(key)
-                    grammar.append({**q, "explanation": "", "tag": "广东真题", "source": src})
+    if GD_DIR.exists():
+        for fp in sorted(GD_DIR.glob("广东省学位英语真题*.pdf")):
+            year = re.search(r"\[(.*?)\]", fp.name)
+            src = f"广东真题{year.group(1) if year else fp.stem}"
+            try:
+                _extract_exam(_pdf_text(fp), src, reading, grammar, seen_r, seen_g)
+            except Exception as ex:
+                print("跳过", fp.name, ex)
+    # 扫描版（OCR）——仅当装了中文识别包
+    if _tess_has_chinese():
+        for src, fp in SCANNED:
+            if fp.exists():
+                try:
+                    _extract_exam(_ocr_pdf(fp, src), src, reading, grammar, seen_r, seen_g)
+                    print("OCR 已处理", src)
+                except Exception as ex:
+                    print("OCR 跳过", src, ex)
+    else:
+        print("提示：未检测到 tesseract 中文包，跳过扫描版 PDF。装 `brew install tesseract-lang` 后重跑可榨取 2007-2017 真题。")
     (DATA / "reading_bank.json").write_text(json.dumps(reading, ensure_ascii=False, indent=1), "utf-8")
     (DATA / "grammar_gd.json").write_text(json.dumps(grammar, ensure_ascii=False, indent=1), "utf-8")
     print(f"reading_bank.json: {len(reading)} 篇 / {sum(len(p['questions']) for p in reading)} 题")

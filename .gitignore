@@ -9,6 +9,7 @@ data/progress/
 
 # 本地工具/缓存
 .claude/
+data/ocr_cache/
 __pycache__/
 *.pyc
 .DS_Store
