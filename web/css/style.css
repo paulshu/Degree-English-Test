@@ -106,7 +106,8 @@ h2{font-size:17px; margin:30px 0 14px; letter-spacing:-.1px}
 .opt.wrong .lab{background:var(--bad); color:#fff}
 .opt:disabled{cursor:default; transform:none}
 
-.stem{font-size:17px; margin:6px 0 15px; font-weight:700; line-height:1.6; letter-spacing:-.1px}
+.stem{font-size:17px; margin:6px 0 15px; font-weight:700; line-height:1.9; letter-spacing:-.1px}
+.blank{display:inline-block; min-width:62px; border-bottom:2px solid var(--accent); margin:0 7px; vertical-align:-3px}
 .passage{
   background:linear-gradient(180deg,#fbfcff,#f7f9fe); border:1px solid var(--line);
   border-radius:13px; padding:18px 20px; white-space:pre-wrap; line-height:1.9; margin-bottom:18px;

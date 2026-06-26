@@ -11,7 +11,7 @@ function mcqCard(q, { instant = true, onAnswer } = {}) {
   if (q.source || q.tag) wrap.append(el('div', { class: 'row', style: 'margin-bottom:8px' },
     q.tag ? el('span', { class: 'pill tag' }, q.tag) : null,
     q.source ? el('span', { class: 'pill' }, q.source) : null));
-  wrap.append(el('div', { class: 'stem', html: escapeHTML(q.stem) }));
+  wrap.append(el('div', { class: 'stem', html: formatStem(q.stem) }));
   const opts = q.options.map((o, i) => el('button', {
     class: 'opt', onclick: () => choose(i),
   }, el('span', { class: 'lab' }, LETTERS[i]), o));
@@ -26,8 +26,10 @@ function mcqCard(q, { instant = true, onAnswer } = {}) {
     if (instant) {
       opts.forEach((o, j) => { o.disabled = true; if (j === ansIdx) o.classList.add('correct'); });
       if (!correct) opts[i].classList.add('wrong');
-      exBox.append(el('div', { class: 'explain ' + (correct ? 'ok' : 'no') },
-        (correct ? '✓ 正确。 ' : '✗ 正确答案 ' + LETTERS[ansIdx] + '。 ') + (q.explanation || '')));
+      const head = correct ? '✓ 正确。' : '✗ 正确答案 ' + LETTERS[ansIdx] + '。';
+      const exDiv = el('div', { class: 'explain ' + (correct ? 'ok' : 'no') }, head + (q.explanation ? ' ' + q.explanation : ''));
+      exBox.append(exDiv);
+      if (!q.explanation) exBox.append(explainButton(q, exDiv, head));
     } else {
       opts.forEach((o, j) => { o.disabled = true; if (j === i) o.classList.add('correct'); });
     }
@@ -36,6 +38,23 @@ function mcqCard(q, { instant = true, onAnswer } = {}) {
   return wrap;
 }
 function escapeHTML(s) { return (s || '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+// 题干里的下划线渲染成清晰填空横线（兼容单/多空、无空格情形）
+function formatStem(s) { return escapeHTML(s).replace(/_+/g, '<span class="blank"></span>'); }
+// 无解析时的「AI 讲解」按钮：按需用 DeepSeek 生成并缓存到题上
+function explainButton(q, exDiv, head) {
+  const btn = el('button', { class: 'btn ghost', style: 'margin-top:8px', onclick: run }, '🤖 AI 讲解');
+  async function run() {
+    if (!CONFIG.api_key) return toast('需管理员先配置 DeepSeek 才能 AI 讲解');
+    btn.disabled = true; btn.textContent = '讲解生成中…';
+    try {
+      const r = await postJSON('/api/explain', { stem: q.stem, options: q.options, answer: q.answer });
+      q.explanation = r.explanation || r.raw || '（暂无）';
+      exDiv.textContent = head + ' ' + q.explanation;
+      btn.remove();
+    } catch (e) { btn.disabled = false; btn.textContent = '🤖 AI 讲解'; toast('讲解失败：' + e.message); }
+  }
+  return btn;
+}
 
 /* ============ 总览 ============ */
 const Views = {};
@@ -686,7 +705,7 @@ Views.admin = async () => {
 /* ============ 全真模拟考 ============ */
 function examMCQ(q, onPick) {
   const wrap = el('div', { class: 'card', style: 'margin:10px 0' });
-  wrap.append(el('div', { class: 'stem', html: escapeHTML(q.stem) }));
+  wrap.append(el('div', { class: 'stem', html: formatStem(q.stem) }));
   const btns = q.options.map((o, i) => el('button', { class: 'opt', onclick: () => sel(i) },
     el('span', { class: 'lab' }, LETTERS[i]), o));
   btns.forEach(b => wrap.append(b));

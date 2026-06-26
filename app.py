@@ -129,6 +129,13 @@ def grade_writing(p):
     return _safe_json(call_llm([{"role": "system", "content": sys_m}, {"role": "user", "content": user}]))
 
 
+def explain_question(p):
+    sys_m = ("你是英语老师。简明解释这道单项选择题为什么选该答案：点出考点、"
+             "并简要说明为何排除其他选项。中文，120 字以内。只返回 JSON：{\"explanation\":\"...\"}")
+    user = f"题目：{p.get('stem','')}\n选项：{p.get('options',[])}\n正确答案：{p.get('answer','')}"
+    return _safe_json(call_llm([{"role": "system", "content": sys_m}, {"role": "user", "content": user}]))
+
+
 def generate_questions(p):
     topic = p.get("topic", "").strip() or "综合语法"
     n = min(int(p.get("n", 5)), 10)
@@ -298,6 +305,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": "unknown type"})
             if p == "/api/generate":
                 return self._send(200, generate_questions(body))
+            if p == "/api/explain":
+                return self._send(200, explain_question(body))
             if p == "/api/config":
                 if user["role"] != "admin":
                     return self._send(403, {"error": "仅管理员可修改设置"})
